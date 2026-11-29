@@ -250,6 +250,7 @@ for vert in fix_vert_set:
 
 for cell in [1,num_x-4]:
     sheet.face_df.loc[cell,'cell_class'] = 'stay_as_original'
+    sheet.face_df.loc[cell,'timer'] = np.nan
 
 draw_specs = sheet_spec()
 # --- Faces ---
