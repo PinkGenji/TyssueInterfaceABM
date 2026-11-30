@@ -32,6 +32,7 @@ from my_headers import *
 import os
 from tyssue.io import hdf5 # For saving the datasets
 import imageio.v2 as imageio
+
 def update_draw_specs(sheet, draw_specs):
     """
     Update drawing specifications for faces and edges based on:
@@ -39,11 +40,13 @@ def update_draw_specs(sheet, draw_specs):
     - is_active (dummy vs real edges)
     """
     # --- FACE COLORS ---
-    # boundary_fixed = 0.1 (dark purple)
-    # STB            = 0.5 (mid purple)
+    # boundary_fixed = 0.1
+    # STB            = 0.5
+    # F              = 0.3
     # everything else = 0.9 (light background)
     face_color_map = {
         'boundary_fixed': 0.1,
+        'F': 0.3,
         'STB': 0.5,
     }
     sheet.face_df['color'] = (
@@ -54,9 +57,7 @@ def update_draw_specs(sheet, draw_specs):
     draw_specs['face']['visible'] = True
     draw_specs['face']['color'] = sheet.face_df['color']
     draw_specs['face']['alpha'] = 0.2
-    # --- EDGE WIDTHS ---
-    # inactive (0) → thick (2)
-    # active   (1) → thin (0.5)
+    # Edge width adjustment
     sheet.edge_df['width'] = sheet.edge_df['is_active'].map({0: 2, 1: 0.5})
     draw_specs['edge']['visible'] = True
     draw_specs['edge']['width'] = sheet.edge_df['width']
