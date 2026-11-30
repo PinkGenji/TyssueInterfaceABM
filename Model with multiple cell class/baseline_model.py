@@ -469,6 +469,8 @@ while t <= t_end:
     # geom.update_all(sheet)
 
     # Update dummy edges after all cell class changes.
+    auto_dummy_edges(sheet, default_tension=default_tension, only_dummy=True)
+    # Then update non-dummy edges for tension value
     auto_dummy_edges(sheet, default_tension = default_tension, only_dummy = False)
     # update_area_elasticity(sheet=sheet, default_value=110, multiplier=0.8)
 
