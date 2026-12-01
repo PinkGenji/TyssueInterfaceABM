@@ -64,18 +64,15 @@ def update_draw_specs(sheet, draw_specs):
 
 
 def stb_ct_interface_length(sheet):
-    length = 0.0
-    for e in sheet.edge_df.index:
-        f1 = sheet.edge_df.loc[e, 'face']
-        opp = sheet.edge_df.loc[e, 'opposite']
-        if opp == -1:
-            continue
-        f2 = sheet.edge_df.loc[opp, 'face']
+    e = sheet.edge_df
+    cls = sheet.face_df['cell_class']
 
-        if (f1 in sheet.face_df.index and f2 in sheet.face_df.index and
-            sheet.face_df.loc[f1, 'cell_class'] != sheet.face_df.loc[f2, 'cell_class']):
-            length += sheet.edge_df.loc[e, 'length']
-    return length
+    paired = e[e['opposite'] != -1]
+    class_this = paired['face'].map(cls).to_numpy()
+    class_opp = e.loc[paired['opposite'].to_numpy(), 'face'].map(cls).to_numpy()
+
+    differs = class_this != class_opp
+    return paired['length'].to_numpy()[differs].sum()
 
 
 def face_boundary_edges(sheet, face_id):
@@ -95,11 +92,8 @@ def cell_population_record(sheet):
 
     return CT_count, F_count, CT_area
 
-    return CT_count, F_count
-
-
 # Define the directory name
-frames_dir = "80percent_k_alpha"
+frames_dir = "speed_test_80percent_k_alpha"
 # Create directory for frames
 if not os.path.exists(frames_dir):
     print(f"Directory '{frames_dir}' does not exist. Creating it.")
@@ -211,11 +205,7 @@ sheet.update_specs(specs, reset=True)
 geom.update_all(sheet)
 
 # Adjust for cell-boundary adhesion force.
-for i in sheet.edge_df.index:
-    if sheet.edge_df.loc[i, 'opposite'] == -1:
-        sheet.edge_df.loc[i, 'line_tension'] *= 2
-    else:
-        continue
+sheet.edge_df.loc[sheet.edge_df['opposite'] == -1, 'line_tension'] *= 2
 
 # Also update the coefficient value for cell area elasticity
 update_area_elasticity(sheet = sheet,default_value = 110, multiplier = 0.8)
@@ -228,14 +218,13 @@ res = solver.find_energy_min(sheet, geom, model)
 print("Successfull gradient descent? ", res['success'])
 
 # Deactivate the edges between STB units.
-for i in sheet.edge_df.index:
-    if sheet.edge_df.loc[i,'opposite'] != -1:
-        associated_cell = sheet.edge_df.loc[i,'face']
-        opposite_edge = sheet.edge_df.loc[i,'opposite']
-        opposite_cell = sheet.edge_df.loc[opposite_edge,'face']
-        if sheet.face_df.loc[associated_cell,'cell_class'] == 'STB' and sheet.face_df.loc[opposite_cell,'cell_class'] == 'STB':
-            sheet.edge_df.loc[i,'is_active'] = 0
-            sheet.edge_df.loc[opposite_edge,'is_active'] = 0
+e = sheet.edge_df
+cls = sheet.face_df['cell_class']
+paired = e['opposite'] != -1
+class_this = e['face'].map(cls)
+class_opp = e['opposite'].map(e['face']).map(cls)   # -1 maps to NaN, which is fine
+mask = paired & (class_this == 'STB') & (class_opp == 'STB')
+sheet.edge_df.loc[mask, 'is_active'] = 0
 
 # Deactivate the vertices associated with the four corner cells
 corner_cells = [0, num_x-3, num_x-2, len(sheet.face_df)-1]
@@ -292,7 +281,7 @@ initial_stb_ct_interface_length = stb_ct_interface_length(sheet)
 initial_stb_thickness = initial_stb_area/initial_stb_ct_interface_length
 
 # Create a directory to store alll the global plots
-result_plots_dir = "80percent_alpha_result_plots"
+result_plots_dir = "speed_test_80percent_alpha_result_plots"
 os.makedirs(result_plots_dir, exist_ok=True)
 
 # Start simulating.
@@ -316,33 +305,32 @@ while t <= t_end:
             except ValueError:
                 pass
         geom.update_all(sheet)
-        for index in sheet.edge_df.index:
-            if sheet.edge_df.loc[index, 'length'] < t1_threshold:
-                # Adding safeguard to skip malformed transitions
-                srce = sheet.edge_df.loc[index, 'srce']
-                trgt = sheet.edge_df.loc[index, 'trgt']
-                # Check for duplicate edges that would cause T1 to break topology
-                edge_face = sheet.edge_df.loc[index, 'face']
-                is_duplicate = (
-                                       (sheet.edge_df['face'] == edge_face) &
-                                       (sheet.edge_df['srce'] == srce) &
-                                       (sheet.edge_df['trgt'] == trgt)
-                               ).sum() > 1
+        short_edges = sheet.edge_df.index['length'] < t1_threshold
+        for index in short_edges:
+            srce = sheet.edge_df.loc[index, 'srce']
+            trgt = sheet.edge_df.loc[index, 'trgt']
+            # Check for duplicate edges that would cause T1 to break topology
+            edge_face = sheet.edge_df.loc[index, 'face']
+            is_duplicate = (
+                                   (sheet.edge_df['face'] == edge_face) &
+                                   (sheet.edge_df['srce'] == srce) &
+                                   (sheet.edge_df['trgt'] == trgt)
+                           ).sum() > 1
 
-                if is_duplicate:
-                    print(f"Skipping edge {index} due to duplicate srce-trgt-face entry.")
-                    continue
-                edge_to_process = index
-                edge_length = sheet.edge_df.loc[edge_to_process, 'length']
-                # print(f'Edge {edge_to_process} is too short: {edge_length}')
-                # Process the identified edge with T1 transition
-                type1_transition(sheet, edge_to_process, remove_tri_faces=False, multiplier=2)
-                # Post-processing the mesh after a T1 transition
-                sheet.reset_index(order=True)
-                geom.update_all(sheet)
-                sheet.remove(sheet.get_invalid()) # clean up bad faces/edges
-                sheet.get_extra_indices()
-                break
+            if is_duplicate:
+                print(f"Skipping edge {index} due to duplicate srce-trgt-face entry.")
+                continue
+            edge_to_process = index
+            edge_length = sheet.edge_df.loc[edge_to_process, 'length']
+            # print(f'Edge {edge_to_process} is too short: {edge_length}')
+            # Process the identified edge with T1 transition
+            type1_transition(sheet, edge_to_process, remove_tri_faces=False, multiplier=2)
+            # Post-processing the mesh after a T1 transition
+            sheet.reset_index(order=True)
+            geom.update_all(sheet)
+            sheet.remove(sheet.get_invalid()) # clean up bad faces/edges
+            sheet.get_extra_indices()
+            break
                 # Exit the loop if no edges are below the threshold
         if edge_to_process is None:
             break
@@ -493,7 +481,7 @@ while t <= t_end:
     ax.title.set_text(f'time = {real_time_hours:.4f}')
     ax.set_axis_off()
     # Save to file instead of showing.
-    frame_path = f"80percent_k_alpha/frame_{real_time_hours:.4f}.png"
+    frame_path = f"speed_test_80percent_k_alpha/frame_{real_time_hours:.4f}.png"
     plt.savefig(frame_path)
     plt.close(fig)  # Close figure to prevent memory leaks
 
@@ -514,7 +502,7 @@ final_stb_ct_interface_length = stb_ct_interface_length(sheet)
 final_stb_thickness = final_stb_area/final_stb_ct_interface_length
 
 # Save the final simulation state
-final_filepath = os.path.join(result_plots_dir,"80percent_alpha_final.hdf5")
+final_filepath = os.path.join(result_plots_dir,"speed_test_80percent_alpha_final.hdf5")
 hdf5.save_datasets(final_filepath, sheet)
 
 """ Generate the video based on the frames saved. """
@@ -535,7 +523,7 @@ frame_files = sorted([
 ], key=lambda x: extract_number(os.path.basename(x)))  # Sort by extracted number
 
 # Create a video with 15 frames per second, change the name to whatever you want the name of mp4 to be.
-with imageio.get_writer('80percent_alpha.mp4', fps=15, format='ffmpeg') as writer:
+with imageio.get_writer('speed_test_80percent_alpha.mp4', fps=15, format='ffmpeg') as writer:
     # Read and append each frame in sorted order
     for filename in frame_files:
         image = imageio.imread(filename)  # Load image from the folder
@@ -544,7 +532,7 @@ with imageio.get_writer('80percent_alpha.mp4', fps=15, format='ffmpeg') as write
 
 
 # Create a directory to store alll the global plots
-result_plots_dir = "80percent_alpha_result_plots"
+result_plots_dir = "speed_test_80percent_alpha_result_plots"
 os.makedirs(result_plots_dir, exist_ok=True)
 
 plt.figure(figsize=(8, 5))
@@ -592,7 +580,7 @@ df = pd.DataFrame({
     "CT_area": CT_area_tracking
 })
 # Save to CSV
-df.to_csv(os.path.join(result_plots_dir, "80percent_alpha.csv"),index=False)
+df.to_csv(os.path.join(result_plots_dir, "speed_test_80percent_alpha.csv"),index=False)
 print("Saved csv file \n")
 
 print(f' The initial STB area is {initial_stb_area:.2f},\n the initial STB-CT interface length is {initial_stb_ct_interface_length:.2f},\n and the initial mean thickness is {initial_stb_thickness:.2f}.\n')
