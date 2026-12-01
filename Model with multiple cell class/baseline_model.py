@@ -305,7 +305,7 @@ while t <= t_end:
             except ValueError:
                 pass
         geom.update_all(sheet)
-        short_edges = sheet.edge_df.index['length'] < t1_threshold
+        short_edges = sheet.edge_df.index[sheet.edge_df['length'] < t1_threshold]
         for index in short_edges:
             srce = sheet.edge_df.loc[index, 'srce']
             trgt = sheet.edge_df.loc[index, 'trgt']
