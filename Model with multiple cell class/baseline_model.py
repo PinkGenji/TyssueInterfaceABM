@@ -86,12 +86,14 @@ def face_boundary_edges(sheet, face_id):
     ].index.tolist()
 
 def cell_population_record(sheet):
-    # This is the main function that stores the statistics of the system during evolution.
-    CT_count = sheet.face_df["cell_class"].isin(CT_classes).sum()
-    F_count = (sheet.face_df["cell_class"] == "F").sum()
-    CT_area = sheet.face_df.loc[
-        sheet.face_df["cell_class"].isin(CT_classes), "area"
-    ].sum()
+    faces = sheet.face_df
+    classes = faces["cell_class"].to_numpy()
+    areas = faces["area"].to_numpy()
+    ct_mask = np.isin(classes, CT_classes)
+    f_mask = classes == "F"
+    CT_count = np.count_nonzero(ct_mask)
+    F_count = np.count_nonzero(f_mask)
+    CT_area = areas[ct_mask].sum()
 
     return CT_count, F_count, CT_area
 
