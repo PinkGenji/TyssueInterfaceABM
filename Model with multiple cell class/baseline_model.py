@@ -242,8 +242,6 @@ fig, ax = sheet_view(sheet, ['x', 'y'], **draw_specs)
 ax.set_axis_off()
 plt.show()
 
-CT_count, F_count, CT_area = cell_population_record(sheet)
-print(f'\n There are {CT_count} CTs and {F_count} F cells.')
 
 # Set the threshold values for mesh restructure.
 t1_threshold = sheet.edge_df['length'].mean()/10
@@ -435,10 +433,10 @@ while t <= t_end:
     geom.update_all(sheet)
 
     # Save the current HDF5
-    filename = f"simulation_{next_save_time:.0f}.hdf5"
+    filename = f"simulation_{t:.3f}.hdf5"
     filepath = os.path.join(frames_dir, filename)
     hdf5.save_datasets(filepath, sheet)
-    print(f"Saved simulation at {next_save_time} hours")
+    print(f"Saved simulation at {t:.3f} hours")
 
     # Update time_point
     t += dt
