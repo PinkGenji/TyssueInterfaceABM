@@ -255,7 +255,7 @@ default_tension = sheet.specs.get('edge').get('line_tension')
 
 # Start simulating.
 t = 0
-t_end = 24
+t_end = 48
 
 while t <= t_end:
     dt = 0.01  # initial time step, will be updated dynamically later.
