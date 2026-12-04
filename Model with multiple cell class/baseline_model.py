@@ -136,16 +136,16 @@ for i in range(0,num_x-2):  # These are the indices of the bottom layer.
     random_num = rng.random()
     if random_num < 11/24:
         sheet.face_df.loc[i,'cell_class'] = 'G1'
-        sheet.face_df.loc[i, 'timer'] = tau_G1
+        sheet.face_df.loc[i, 'timer'] = rng.uniform(0, tau_G1)
     elif 11/24 <= random_num < 19/24:
         sheet.face_df.loc[i,'cell_class'] = 'S'
-        sheet.face_df.loc[i, 'timer'] = tau_S
+        sheet.face_df.loc[i, 'timer'] = rng.uniform(0, tau_S)
     elif 19/24 <= random_num < 20/24:
         sheet.face_df.loc[i,'cell_class'] = 'M'
-        sheet.face_df.loc[i, 'timer'] = tau_M
+        sheet.face_df.loc[i, 'timer'] = rng.uniform(0, tau_M)
     else:
         sheet.face_df.loc[i,'cell_class'] = 'G2'
-        sheet.face_df.loc[i, 'timer'] = tau_G2
+        sheet.face_df.loc[i, 'timer'] = rng.uniform(0, tau_G2)
 
 for i in range(num_x-2,len(sheet.face_df)):     # These are the indices of the top layer.
     sheet.face_df.loc[i,'cell_class'] = 'STB'
