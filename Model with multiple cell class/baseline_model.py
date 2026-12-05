@@ -335,25 +335,25 @@ while t <= t_end:
             sheet.face_df.loc[cell, 'cell_class'] = 'G2'
             sheet.face_df.loc[cell, 'timer'] = tau_G2
 
-        # At the end of the timer, "G2" becomes has a probability to become 'F', which is also dependent on spatial conditions.
-        # Otherwise, the "G2" cell goes to "M".
-        G2_cells = sheet.face_df.index[sheet.face_df['cell_class'] == 'G2'].tolist()
-        for cell in G2_cells:
-            if sheet.face_df.loc[cell, 'timer'] < 0:
-                neighbours = list(sheet.get_neighbors(cell))
-                # Count the number of STB neighbours the cell has. Only fuse when have at least 2 STB units touching.
-                neighbours_df = sheet.face_df.loc[neighbours]
-                stb_count = (neighbours_df['cell_class'] == 'STB').sum()
-                # Use rng to randomly generate a number between 0 and 1, this will determine the fate of the mature CT.
-                # If CT is adjacent to STB, then it has 100% probability to fuse.
-                cell_fate_roulette = rng.random()
-                if stb_count == 2 and cell_fate_roulette < 0:
-                    sheet.face_df.loc[cell, 'cell_class'] = 'F'
-                    sheet.face_df.loc[cell, 'timer'] = tau_F
-                else:
-                    # If the first condition is not satisfied, assign the cell to 'M' as it must transition out of 'G2'.
-                    sheet.face_df.loc[cell, 'cell_class'] = 'M'
-                    sheet.face_df.loc[cell, 'timer'] = tau_M
+    # At the end of the timer, "G2" becomes has a probability to become 'F', which is also dependent on spatial conditions.
+    # Otherwise, the "G2" cell goes to "M".
+    G2_cells = sheet.face_df.index[sheet.face_df['cell_class'] == 'G2'].tolist()
+    for cell in G2_cells:
+        if sheet.face_df.loc[cell, 'timer'] < 0:
+            neighbours = list(sheet.get_neighbors(cell))
+            # Count the number of STB neighbours the cell has. Only fuse when have at least 2 STB units touching.
+            neighbours_df = sheet.face_df.loc[neighbours]
+            stb_count = (neighbours_df['cell_class'] == 'STB').sum()
+            # Use rng to randomly generate a number between 0 and 1, this will determine the fate of the mature CT.
+            # If CT is adjacent to STB, then it has 100% probability to fuse.
+            cell_fate_roulette = rng.random()
+            if stb_count == 2 and cell_fate_roulette < 0:
+                sheet.face_df.loc[cell, 'cell_class'] = 'F'
+                sheet.face_df.loc[cell, 'timer'] = tau_F
+            else:
+                # If the first condition is not satisfied, assign the cell to 'M' as it must transition out of 'G2'.
+                sheet.face_df.loc[cell, 'cell_class'] = 'M'
+                sheet.face_df.loc[cell, 'timer'] = tau_M
 
     # Cell division.
     # For all cells in "M", divide the cell. Then cells become "G1".
