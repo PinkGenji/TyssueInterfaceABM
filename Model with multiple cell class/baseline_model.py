@@ -329,7 +329,7 @@ while t <= t_end:
     # For a mature 'S' cell, if it's touching STB, then it's possible to fuse, otherwise, must continue CT cycle.
     S_cells = sheet.face_df.index[sheet.face_df['cell_class'] == 'S'].tolist()
     for cell in S_cells:
-        if sheet.face_df.loc[cell, 'timer'] >0:
+        if sheet.face_df.loc[cell, 'timer'] > 0:
             sheet.face_df.loc[cell, 'timer'] -= dt
         else:   # Otherwise, all the cells becomes a G2 class.
             sheet.face_df.loc[cell, 'cell_class'] = 'G2'
@@ -339,7 +339,9 @@ while t <= t_end:
     # Otherwise, the "G2" cell goes to "M".
     G2_cells = sheet.face_df.index[sheet.face_df['cell_class'] == 'G2'].tolist()
     for cell in G2_cells:
-        if sheet.face_df.loc[cell, 'timer'] < 0:
+        if sheet.face_df.loc[cell,'timer'] > 0:
+            sheet.face_df.loc[cell,'timer'] -= dt
+        else:
             neighbours = list(sheet.get_neighbors(cell))
             # Count the number of STB neighbours the cell has. Only fuse when have at least 2 STB units touching.
             neighbours_df = sheet.face_df.loc[neighbours]
@@ -376,17 +378,19 @@ while t <= t_end:
     # At the end of the timer, "G1" class becomes "S".
     G1_cells = sheet.face_df.index[sheet.face_df['cell_class'] == 'G1'].tolist()
     for cell in G1_cells:
-        if sheet.face_df.loc[cell, 'timer'] < 0:
+        if sheet.face_df.loc[cell, 'timer'] > 0:
+            sheet.face_df.loc[cell, 'timer'] -= dt
+        else:
             sheet.face_df.loc[cell, 'cell_class'] = 'S'
             sheet.face_df.loc[cell, 'timer'] = tau_S
-        else:
-            sheet.face_df.loc[cell, 'timer'] -= dt
 
     # At the end of a timer, "F" class becomes "STB" and dummy edge is generated.
     F_uids = sheet.face_df.loc[sheet.face_df['cell_class'] == 'F', 'unique_id'].tolist()
     for uid in F_uids:
         idx = sheet.face_df.index[sheet.face_df['unique_id'] == uid][0]  # fresh lookup each time
-        if sheet.face_df.loc[idx, 'timer'] < 0:
+        if sheet.face_df.loc[idx, 'timer'] > 0:
+            sheet.face_df.loc[idx, 'timer'] -= dt
+        else:
             print(f'fusing cell with unique_id {uid}')
             fused_uid = fuse_single_cell(sheet, idx, 10 * d_min, tau_F)
             if fused_uid is None:
@@ -395,8 +399,7 @@ while t <= t_end:
             sheet.face_df.loc[idx, 'cell_class'] = 'STB'
             sheet.face_df.loc[idx, 'timer'] = 0
             geom.update_all(sheet)
-        else:
-            sheet.face_df.loc[idx, 'timer'] -= dt
+
     sheet.reset_index()
     sheet.reset_topo()
     geom.update_all(sheet)
