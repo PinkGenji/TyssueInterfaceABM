@@ -259,6 +259,8 @@ d_min = t1_threshold
 d_sep = d_min *1.5
 max_movement = t1_threshold / 2
 default_tension = sheet.specs.get('edge').get('line_tension')
+next_save_time = 0
+save_interval = 0.1
 
 
 
@@ -348,7 +350,9 @@ while t <= t_end:
     # If a cell doesn't touch STB, then it has zero probability of F; if it's not a boundary CT, then it can be F or M.
     G2_cells = sheet.face_df.index[sheet.face_df['cell_class'] == 'G2'].tolist()
     for cell in G2_cells:
-        if sheet.face_df.loc[cell, 'timer'] < 0:
+        if sheet.face_df.loc[cell, 'timer'] > 0:
+            sheet.face_df.loc[cell, 'timer'] -= dt
+        else:
             neighbours = list(sheet.get_neighbors(cell))
             # Count the number of STB neighbours the cell has.
             # A cell that has finished its G2 delay must become 'F' or 'M'.
@@ -366,8 +370,6 @@ while t <= t_end:
                 # If the first condition is not satisfied, we assign the cell to 'M', because it must be transitioned out of 'G2'.
                 sheet.face_df.loc[cell, 'cell_class'] = 'M'
                 sheet.face_df.loc[cell, 'timer'] = tau_M
-        else:
-            sheet.face_df.loc[cell, 'timer'] -= dt
 
     # Cell division.
     # For all cells in "M", divide the cell. Then cells become "G1".
@@ -450,13 +452,20 @@ while t <= t_end:
     geom.update_all(sheet)
 
     # Save the current HDF5
-    filename = f"simulation_{t:.3f}.hdf5"
-    filepath = os.path.join(frames_dir, filename)
-    hdf5.save_datasets(filepath, sheet)
-    print(f"Saved simulation at {t:.3f} hours")
+    if t >= next_save_time:
+        filename = f"simulation_{t:.3f}.hdf5"
+        filepath = os.path.join(frames_dir, filename)
+        hdf5.save_datasets(filepath, sheet)
+        next_save_time += save_interval
+        print(f"Saved simulation at {t:.3f} hours, next save time updated. \n")
 
     # Update time_point
     t += dt
 
+# Save the final simulation state with its actual simulation time
+filename = f"simulation_{t:.3f}.hdf5"
+filepath = os.path.join(frames_dir, filename)
+hdf5.save_datasets(filepath, sheet)
+print(f"Final simulation state saved at t = {t:.3f} hours.")
 
 print('\n This is the end of this script. (＾• ω •＾) ')
