@@ -16,6 +16,56 @@ from tyssue.io import hdf5
 from tyssue.draw import sheet_view
 
 
+def update_draw_specs(sheet, draw_specs):
+    """
+    Update drawing specifications for faces and edges based on:
+    - cell_class:
+        boundary_fixed = dark purple
+        STB = mid purple
+        others = light background
+    - is_active:
+        inactive edges = thick
+        active edges = thin
+    """
+
+    # ------------------------------------------
+    # FACE COLORS
+    # ------------------------------------------
+
+    face_color_map = {
+        "boundary_fixed": 0.1,
+        "STB": 0.5,
+    }
+
+    sheet.face_df["color"] = (
+        sheet.face_df["cell_class"]
+        .map(face_color_map)
+        .fillna(0.9)
+    )
+
+    draw_specs["face"]["visible"] = True
+    draw_specs["face"]["color"] = sheet.face_df["color"]
+    draw_specs["face"]["alpha"] = 0.2
+
+    # ------------------------------------------
+    # EDGE WIDTHS
+    # ------------------------------------------
+
+    edge_width_map = {
+        0: 2,
+        1: 0.5,
+    }
+
+    sheet.edge_df["width"] = (
+        sheet.edge_df["is_active"]
+        .map(edge_width_map)
+    )
+
+    draw_specs["edge"]["visible"] = True
+    draw_specs["edge"]["width"] = sheet.edge_df["width"]
+
+    return draw_specs
+
 # --------------------------------------------------
 # 1. Settings
 # --------------------------------------------------
@@ -119,14 +169,7 @@ if not files:
 # --------------------------------------------------
 
 draw_specs = config.draw.sheet_spec()
-
-# You can customize the drawing specifications here.
-# For example:
-#
-# draw_specs["edge"]["width"] = 0.8
-# draw_specs["face"]["visible"] = True
-# draw_specs["vert"]["visible"] = False
-
+base_draw_specs = config.draw.sheet_spec()
 
 # --------------------------------------------------
 # 6. Process snapshots and generate PNG frames
@@ -152,10 +195,18 @@ for i, p in enumerate(files):
 
         records.append((t, *population))
 
+
         # ------------------------------------------
         # Generate snapshot visualization
         # ------------------------------------------
 
+        # Create fresh drawing specifications
+        draw_specs = config.draw.sheet_spec()
+
+        # Apply visualization rules to current snapshot
+        draw_specs = update_draw_specs(sheet, draw_specs)
+
+        # Draw the sheet
         fig, ax = sheet_view(
             sheet,
             ["x", "y"],
