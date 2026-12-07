@@ -1,54 +1,299 @@
+
+from pathlib import Path
+import time
+
+import numpy as np
+import pandas as pd
+
+import matplotlib
+matplotlib.use("Agg")
 import matplotlib.pyplot as plt
-from tyssue import Sheet
-from tyssue.draw import sheet_view
+
+import imageio.v2 as imageio
+
+from tyssue import Sheet, config
 from tyssue.io import hdf5
+from tyssue.draw import sheet_view
 
 
-def clean_path(raw):
-    """Strip whitespace and the quotes Windows adds with 'Copy as path'."""
-    return raw.strip().strip('"').strip("'")
+# --------------------------------------------------
+# 1. Settings
+# --------------------------------------------------
 
+CT_classes = ["G1", "S", "M", "G2"]
+
+FPS = 15
+FRAME_DPI = 150
+
+folder = input("Folder path: ").strip().strip('"').strip("'")
+folder = Path(folder)
+
+if not folder.is_dir():
+    raise NotADirectoryError(f"Folder does not exist: {folder}")
+
+
+# Output folders
+frame_folder = folder / "simulation_frames"
+frame_folder.mkdir(parents=True, exist_ok=True)
+
+plot_folder = folder / "population_plots"
+plot_folder.mkdir(parents=True, exist_ok=True)
+
+video_path = folder / f"{folder.name}_simulation.mp4"
+
+
+# --------------------------------------------------
+# 2. Load HDF5 snapshot
+# --------------------------------------------------
 
 def load_sheet(path):
     """Load a Tyssue Sheet from an HDF5 file."""
-    dsets = hdf5.load_datasets(path)
-    sheet = Sheet('reloaded', dsets)
 
-    # sheet_view expects a 'visible' column in some Tyssue versions.
-    for df in (sheet.vert_df, sheet.edge_df, sheet.face_df):
-        if 'visible' not in df.columns:
-            df['visible'] = True
+    dsets = hdf5.load_datasets(str(path))
+    sheet = Sheet("reloaded", dsets)
+
     return sheet
 
 
-def show_sheet(path):
-    sheet = load_sheet(path)
-    print(f'Loaded {sheet.Nf} faces, {sheet.Ne} edges, {sheet.Nv} vertices')
+# --------------------------------------------------
+# 3. Extract population statistics
+# --------------------------------------------------
 
-    fig, ax = sheet_view(sheet, coords=['x', 'y'])
-    ax.set_aspect('equal', adjustable='box')
-    ax.set_xlabel('x')
-    ax.set_ylabel('y')
-    ax.set_title(path.replace('\\', '/').split('/')[-1])
-    plt.tight_layout()
-    plt.show()  # blocks until you close the window
+def cell_population_record(sheet):
+
+    faces = sheet.face_df
+
+    required_columns = ["cell_class", "area"]
+
+    missing = [
+        col for col in required_columns
+        if col not in faces.columns
+    ]
+
+    if missing:
+        raise KeyError(
+            f"Missing columns in face_df: {missing}"
+        )
+
+    classes = faces["cell_class"].to_numpy()
+    areas = faces["area"].to_numpy()
+
+    ct_mask = np.isin(classes, CT_classes)
+    f_mask = classes == "F"
+    stb_mask = classes == "STB"
+
+    CT_count = np.count_nonzero(ct_mask)
+    F_count = np.count_nonzero(f_mask)
+
+    STB_area = areas[stb_mask].sum()
+    CT_area = areas[ct_mask].sum()
+
+    return CT_count, F_count, STB_area, CT_area
 
 
-if __name__ == '__main__':
-    print("Paste an HDF5 file path to view it. Type 'q' or press Enter to quit.")
+# --------------------------------------------------
+# 4. Find and sort HDF5 files
+# --------------------------------------------------
 
-    while True:
-        raw = input('\nHDF5 path: ')
-        path = clean_path(raw)
+def get_simulation_time(path):
+    """Extract simulation time from simulation_*.hdf5."""
 
-        if path == '' or path.lower() == 'q':
-            break
+    return float(path.stem.split("_", 1)[1])
 
-        try:
-            show_sheet(path)
-        except FileNotFoundError:
-            print(f'File not found: {path}')
-        except Exception as e:
-            print(f'Could not load or plot this file: {type(e).__name__}: {e}')
 
-    print('Done.')
+files = sorted(
+    folder.glob("simulation_*.hdf5"),
+    key=get_simulation_time
+)
+
+print(f"\nFound {len(files)} HDF5 files.")
+
+if not files:
+    raise FileNotFoundError(
+        f"No simulation_*.hdf5 files found in {folder}"
+    )
+
+
+# --------------------------------------------------
+# 5. Initialize drawing specifications
+# --------------------------------------------------
+
+draw_specs = config.draw.sheet_spec()
+
+# You can customize the drawing specifications here.
+# For example:
+#
+# draw_specs["edge"]["width"] = 0.8
+# draw_specs["face"]["visible"] = True
+# draw_specs["vert"]["visible"] = False
+
+
+# --------------------------------------------------
+# 6. Process snapshots and generate PNG frames
+# --------------------------------------------------
+
+t_start = time.perf_counter()
+
+records = []
+frame_files = []
+
+for i, p in enumerate(files):
+
+    t = get_simulation_time(p)
+
+    sheet = None
+
+    try:
+        # Load snapshot
+        sheet = load_sheet(p)
+
+        # Population statistics
+        population = cell_population_record(sheet)
+
+        records.append((t, *population))
+
+        # ------------------------------------------
+        # Generate snapshot visualization
+        # ------------------------------------------
+
+        fig, ax = sheet_view(
+            sheet,
+            ["x", "y"],
+            **draw_specs
+        )
+
+        ax.set_title(f"Time = {t:.4f} hours")
+        ax.set_axis_off()
+
+        # Fixed image dimensions: 1280 x 720 pixels
+        fig.set_size_inches(12.8, 7.2)
+        fig.tight_layout()
+
+        frame_path = frame_folder / f"frame_{i:05d}.png"
+
+        fig.savefig(
+            frame_path,
+            dpi=100
+        )
+
+        plt.close(fig)
+
+        frame_files.append(frame_path)
+
+    except Exception as e:
+
+        raise RuntimeError(
+            f"Error processing {p.name}: {e}"
+        ) from e
+
+    finally:
+        if sheet is not None:
+            del sheet
+
+    if (i + 1) % 100 == 0 or i + 1 == len(files):
+
+        print(
+            f"Processed {i + 1}/{len(files)}",
+            flush=True
+        )
+
+
+elapsed = time.perf_counter() - t_start
+
+print(f"\nProcessing took {elapsed:.1f} seconds.")
+print(
+    f"Average: {elapsed / len(files) * 1000:.1f} ms per snapshot"
+)
+
+
+# --------------------------------------------------
+# 7. Save population records
+# --------------------------------------------------
+
+df = pd.DataFrame(
+    records,
+    columns=[
+        "time_hours",
+        "CT_number",
+        "F_number",
+        "STB_area",
+        "CT_area"
+    ]
+)
+
+output_csv = folder / "population_record.csv"
+
+df.to_csv(output_csv, index=False)
+
+print(f"\nCSV saved to: {output_csv}")
+
+
+# --------------------------------------------------
+# 8. Generate population plots
+# --------------------------------------------------
+
+variables = {
+    "CT_number": "CT Number",
+    "F_number": "F Number",
+    "STB_area": "Total STB Area",
+    "CT_area": "Total CT Area"
+}
+
+for column, ylabel in variables.items():
+
+    fig, ax = plt.subplots(figsize=(9, 5))
+
+    ax.plot(
+        df["time_hours"],
+        df[column],
+        linewidth=1.5
+    )
+
+    ax.set_xlabel("Time (hours)")
+    ax.set_ylabel(ylabel)
+    ax.set_title(f"{ylabel} Over Time")
+
+    ax.grid(True, alpha=0.3)
+
+    fig.tight_layout()
+
+    fig.savefig(
+        plot_folder / f"{column}.png",
+        dpi=300
+    )
+
+    plt.close(fig)
+
+print(f"\nPopulation plots saved to: {plot_folder}")
+
+
+# --------------------------------------------------
+# 9. Generate MP4 video
+# --------------------------------------------------
+
+print("\nGenerating video...")
+
+with imageio.get_writer(
+    str(video_path),
+    fps=FPS,
+    format="ffmpeg"
+) as writer:
+
+    for i, frame_path in enumerate(frame_files):
+
+        image = imageio.imread(frame_path)
+
+        writer.append_data(image)
+
+        if (i + 1) % 100 == 0 or i + 1 == len(frame_files):
+
+            print(
+                f"Video: {i + 1}/{len(frame_files)} frames",
+                flush=True
+            )
+
+
+print(f"\nVideo saved to: {video_path}")
+print(f"PNG frames saved to: {frame_folder}")
+
+print("\nThis is the end of the script.")
