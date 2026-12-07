@@ -250,6 +250,8 @@ d_min = t1_threshold
 d_sep = d_min *1.5
 max_movement = t1_threshold / 2
 default_tension = sheet.specs.get('edge').get('line_tension')
+next_save_time = 0
+save_interval = 0.1
 
 # Initialise the tools for tracking the evolution of system:
 
@@ -436,10 +438,12 @@ while t <= t_end:
     geom.update_all(sheet)
 
     # Save the current HDF5
-    filename = f"simulation_{t:.3f}.hdf5"
-    filepath = os.path.join(frames_dir, filename)
-    hdf5.save_datasets(filepath, sheet)
-    print(f"Saved simulation at {t:.3f} hours")
+    if t >= next_save_time:
+        filename = f"simulation_{t:.3f}.hdf5"
+        filepath = os.path.join(frames_dir, filename)
+        hdf5.save_datasets(filepath, sheet)
+        next_save_time += save_interval
+        print(f"Saved simulation at {t:.3f} hours, next save time updated. \n")
 
     # Update time_point
     t += dt
