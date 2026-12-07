@@ -4,6 +4,12 @@ import time
 
 import numpy as np
 import pandas as pd
+import warnings
+warnings.filterwarnings(
+    "ignore",
+    category=FutureWarning,
+    message="DataFrameGroupBy.apply operated on the grouping columns"
+)
 
 import matplotlib
 matplotlib.use("Agg")
