@@ -75,7 +75,7 @@ def face_boundary_edges(sheet, face_id):
 
 
 # Define the directory name
-frames_dir = "save_only_fusion_uniform_k_alapha"
+frames_dir = "save_only_fusion_enabled_uniform_k_alapha"
 # Create directory for frames
 if not os.path.exists(frames_dir):
     print(f"Directory '{frames_dir}' does not exist. Creating it.")
@@ -245,13 +245,6 @@ fig, ax = sheet_view(sheet, ['x', 'y'], **draw_specs)
 ax.set_axis_off()
 plt.show()
 
-
-result_plots_dir = "save_only_fusion_uniform_k_alapha_result_plots"
-os.makedirs(result_plots_dir, exist_ok=True)
-filename = f"code_test.hdf5"
-filepath = os.path.join(result_plots_dir, filename)
-hdf5.save_datasets(filepath, sheet)
-
 # Set the threshold values for mesh restructure.
 t1_threshold = sheet.edge_df['length'].mean()/10
 t2_threshold = sheet.face_df['area'].mean()/10
@@ -363,7 +356,7 @@ while t <= t_end:
             cell_edges = sheet.edge_df[sheet.edge_df['face'] == cell]
             has_boundary_edge = (cell_edges['opposite'] == -1).any()
             cell_fate_roulette = rng.random()
-            if stb_count == 2 and not has_boundary_edge and cell_fate_roulette < 0:
+            if stb_count == 2 and not has_boundary_edge and cell_fate_roulette > 0: # probability of fusion is 100%
                 sheet.face_df.loc[cell, 'cell_class'] = 'F'
                 sheet.face_df.loc[cell, 'timer'] = tau_F
             else:
