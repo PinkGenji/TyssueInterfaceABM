@@ -349,11 +349,11 @@ while t <= t_end:
             neighbours_df = sheet.face_df.loc[neighbours]
             stb_count = (neighbours_df['cell_class'] == 'STB').sum()
             # Use rng to randomly generate a number between 0 and 1, this will determine the fate of the mature CT.
-            # If CT is adjacent to STB and has no boundary edge, then it has 100% probability to fuse.
+            # If CT is adjacent to STB and has no boundary edge, then it has 0% probability to fuse.
             cell_edges = sheet.edge_df[sheet.edge_df['face'] == cell]
             has_boundary_edge = (cell_edges['opposite'] == -1).any()
             cell_fate_roulette = rng.random()
-            if stb_count == 2 and not has_boundary_edge and cell_fate_roulette > 0:
+            if stb_count == 2 and not has_boundary_edge and cell_fate_roulette < 0:
                 sheet.face_df.loc[cell, 'cell_class'] = 'F'
                 sheet.face_df.loc[cell, 'timer'] = tau_F
             else:
