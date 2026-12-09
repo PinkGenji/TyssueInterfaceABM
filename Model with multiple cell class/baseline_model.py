@@ -95,7 +95,7 @@ def cell_population_record(sheet):
     return CT_count, F_count, CT_area
 
 # Define the directory name
-frames_dir = "fusion_80percent_k_alpha"
+frames_dir = "division_only_80percent_k_alpha"
 # Create directory for frames
 if not os.path.exists(frames_dir):
     print(f"Directory '{frames_dir}' does not exist. Creating it.")
@@ -158,16 +158,17 @@ for i in range(0,num_x-2):  # These are the indices of the bottom layer.
     random_num = rng.random()
     if random_num < 11/24:
         sheet.face_df.loc[i,'cell_class'] = 'G1'
-        sheet.face_df.loc[i, 'timer'] = tau_G1
+        sheet.face_df.loc[i, 'timer'] = rng.uniform(0,tau_G1)
     elif 11/24 <= random_num < 19/24:
         sheet.face_df.loc[i,'cell_class'] = 'S'
-        sheet.face_df.loc[i, 'timer'] = tau_S
+        sheet.face_df.loc[i, 'timer'] = rng.uniform(0,tau_S)
     elif 19/24 <= random_num < 20/24:
         sheet.face_df.loc[i,'cell_class'] = 'M'
-        sheet.face_df.loc[i, 'timer'] = tau_M
+        sheet.face_df.loc[i, 'timer'] = rng.uniform(0,tau_M)
     else:
         sheet.face_df.loc[i,'cell_class'] = 'G2'
-        sheet.face_df.loc[i, 'timer'] = tau_G2
+        sheet.face_df.loc[i, 'timer'] = rng.uniform(0,tau_G2)
+
 
 for i in range(num_x-2,len(sheet.face_df)):     # These are the indices of the top layer.
     sheet.face_df.loc[i,'cell_class'] = 'STB'
@@ -271,24 +272,11 @@ max_movement = t1_threshold / 2
 default_tension = sheet.specs.get('edge').get('line_tension')
 # Initialise the tools for tracking the evolution of system:
 next_save_time = 0      # we save the system into hdf5 file at the beginning
-save_interval = 6       # we then save it every 6 simulation hours
-time_list = []
-STB_area = []
-CT_area_tracking = []
-CT_num_tracking = []
-F_num_tracking = []
-# Also keep the record for initial stb area, stb-ct interface length and stb mean thickness.
-initial_stb_area = sheet.face_df.loc[sheet.face_df['cell_class'] == 'STB', 'area'].sum()
-initial_stb_ct_interface_length = stb_ct_interface_length(sheet)
-initial_stb_thickness = initial_stb_area/initial_stb_ct_interface_length
-
-# Create a directory to store alll the global plots
-result_plots_dir = "fusion_80percent_alpha_result_plots"
-os.makedirs(result_plots_dir, exist_ok=True)
+save_interval = 0.1       # we then save it every 10 steps
 
 # Start simulating.
 t = 0
-t_end = 24
+t_end = 48
 
 while t <= t_end:
     dt = 0.01  # initial time step, will be updated dynamically later.
@@ -378,9 +366,11 @@ while t <= t_end:
             stb_count = (neighbours_df['cell_class'] == 'STB').sum()
 
             # Use rng to randomly generate a number between 0 and 1, this will determine the fate of the mature CT.
-            # If CT is adjacent to STB, then it has 100% probability to fuse.
+            # If CT is adjacent to STB and has no boundary edge, then it has 0% probability to fuse.
+            cell_edges = sheet.edge_df[sheet.edge_df['face'] == cell]
+            has_boundary_edge = (cell_edges['opposite'] == -1).any()
             cell_fate_roulette = rng.random()
-            if stb_count == 2 and cell_fate_roulette < 1:
+            if stb_count == 2 and not has_boundary_edge and cell_fate_roulette < 0:
                 sheet.face_df.loc[cell, 'cell_class'] = 'F'
                 sheet.face_df.loc[cell, 'timer'] = tau_F
             else:
@@ -467,124 +457,21 @@ while t <= t_end:
     sheet.vert_df.loc[valid_active_verts, sheet.coords] = new_pos
     geom.update_all(sheet)
 
-    # Tracking STB Area.
-    real_time_hours = t
-    total_STB = sheet.face_df.loc[sheet.face_df['cell_class'] == 'STB', 'area'].sum()
-    STB_area.append(total_STB)
-    time_list.append(real_time_hours)
-    # Print time in console.
-    print(f'At time {real_time_hours:.4f} hours\n')
-
-    # Tracking different cell populations.
-    current_CTs, current_Fs, current_CT_area = cell_population_record(sheet)
-    CT_num_tracking.append(current_CTs)
-    F_num_tracking.append(current_Fs)
-    CT_area_tracking.append(current_CT_area)
-
-    # Generate the plot at this time step.
-    update_draw_specs(sheet, draw_specs)  # Update drawing specifications based on current sheet state
-    fig, ax = sheet_view(sheet, ['x', 'y'], **draw_specs)
-    ax.title.set_text(f'time = {real_time_hours:.4f}')
-    ax.set_axis_off()
-    # Save to file instead of showing.
-    frame_path = f"fusion_80percent_k_alpha/frame_{real_time_hours:.4f}.png"
-    plt.savefig(frame_path)
-    plt.close(fig)  # Close figure to prevent memory leaks
-
-    # Check the time to see if we want to save the system into HDF5 file.
+    # Save the current HDF5
     if t >= next_save_time:
-        filename = f"simulation_{next_save_time:.0f}.hdf5"
-        filepath = os.path.join(result_plots_dir, filename)
+        filename = f"simulation_{t:.3f}.hdf5"
+        filepath = os.path.join(frames_dir, filename)
         hdf5.save_datasets(filepath, sheet)
-        print(f"Saved simulation at {next_save_time} hours")
-        # update the next save time so we won't over-saving.
         next_save_time += save_interval
+        print(f"Saved simulation at {t:.3f} hours, next save time updated. \n")
 
     # Update time_point
     t += dt
-
-final_stb_area = sheet.face_df.loc[sheet.face_df['cell_class'] == 'STB', 'area'].sum()
-final_stb_ct_interface_length = stb_ct_interface_length(sheet)
-final_stb_thickness = final_stb_area/final_stb_ct_interface_length
-
-# Save the final simulation state
-final_filepath = os.path.join(result_plots_dir,"fusion_80percent_alpha_final.hdf5")
-hdf5.save_datasets(final_filepath, sheet)
-
-""" Generate the video based on the frames saved. """
-# Path to folder containing the frame images
-frame_folder = frames_dir
-
-# Helper function to extract the numeric part from a filename
-# For example, from "frame_12.png", it extracts 12
-def extract_number(fname):
-    match = re.search(r'\d+', fname)
-    return int(match.group()) if match else -1  # If no number found, use -1
-
-# List and numerically sort all .png files in the frame folder
-frame_files = sorted([
-    os.path.join(frame_folder, fname)
-    for fname in os.listdir(frame_folder)
-    if fname.endswith('.png')  # Only include PNG files
-], key=lambda x: extract_number(os.path.basename(x)))  # Sort by extracted number
-
-# Create a video with 15 frames per second, change the name to whatever you want the name of mp4 to be.
-with imageio.get_writer('fusion_80percent_alpha.mp4', fps=15, format='ffmpeg') as writer:
-    # Read and append each frame in sorted order
-    for filename in frame_files:
-        image = imageio.imread(filename)  # Load image from the folder
-        writer.append_data(image)        # Write image to video
-
-
-plt.figure(figsize=(8, 5))
-plt.plot(time_list, STB_area, label='Total STB Area', color='purple')
-plt.xlabel('Time')
-plt.ylabel('STB Area')
-plt.title('STB Area Over Time')
-plt.legend()
-plt.grid(True)
-plt.tight_layout()
-plt.savefig(os.path.join(result_plots_dir, 'stb_area_over_time.png'),dpi = 500)
-plt.close()
-
-# Genrate a number of CTs against time plot.
-plt.figure()
-plt.plot(time_list, CT_num_tracking, color='darkred')
-plt.xlabel('Time')
-plt.ylabel('Number of CTs in the system')
-plt.title('CT population over time')
-plt.grid(True)
-plt.tight_layout()
-plt.savefig(os.path.join(result_plots_dir, 'CT_population.png'),dpi = 500)
-plt.close()
-
-# Genrate a number of F cells against time plot.
-plt.figure()
-plt.plot(time_list, F_num_tracking, color='darkred')
-plt.xlabel('Time')
-plt.ylabel('Number of F-class cells in the system')
-plt.title('F cell population over time')
-plt.grid(True)
-plt.tight_layout()
-plt.savefig(os.path.join(result_plots_dir, 'F_population.png'),dpi = 500)
-plt.close()
-
-
-# Create a DataFrame with all tracked quantities
-import pandas as pd
-
-df = pd.DataFrame({
-    "time_hours": time_list,
-    "CT_number": CT_num_tracking,
-    "F_number": F_num_tracking,
-    "STB_area": STB_area,
-    "CT_area": CT_area_tracking
-})
-# Save to CSV
-df.to_csv(os.path.join(result_plots_dir, "fusion_80percent_alpha.csv"),index=False)
-print("Saved csv file \n")
-
-print(f' The initial STB area is {initial_stb_area:.2f},\n the initial STB-CT interface length is {initial_stb_ct_interface_length:.2f},\n and the initial mean thickness is {initial_stb_thickness:.2f}.\n')
-print(f' The final STB area is {final_stb_area:.2f},\n the final STB-CT interface length is {final_stb_ct_interface_length:.2f},\n and the final mean thickness is {final_stb_thickness:.2f}.\n')
+    
+# Save the final simulation state with its actual simulation time
+filename = f"simulation_{t:.3f}.hdf5"
+filepath = os.path.join(frames_dir, filename)
+hdf5.save_datasets(filepath, sheet)
+print(f"Final simulation state saved at t = {t:.3f} hours.")
 
 print('\n This is the end of this script. (＾• ω •＾) ')
