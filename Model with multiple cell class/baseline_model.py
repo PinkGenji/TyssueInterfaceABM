@@ -73,7 +73,7 @@ def face_boundary_edges(sheet, face_id):
 
 
 # Define the directory name
-frames_dir = "output_saving_enable_fusion_50percent_k_alpha"
+frames_dir = "output_saving_disable_fusion_50percent_k_alpha"
 # Create directory for frames
 if not os.path.exists(frames_dir):
     print(f"Directory '{frames_dir}' does not exist. Creating it.")
