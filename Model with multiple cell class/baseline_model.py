@@ -95,7 +95,7 @@ def cell_population_record(sheet):
     return CT_count, F_count, CT_area
 
 # Define the directory name
-frames_dir = "division_only_80percent_k_alpha"
+frames_dir = "fusion_enabled_80percent_k_alpha"
 # Create directory for frames
 if not os.path.exists(frames_dir):
     print(f"Directory '{frames_dir}' does not exist. Creating it.")
@@ -370,7 +370,7 @@ while t <= t_end:
             cell_edges = sheet.edge_df[sheet.edge_df['face'] == cell]
             has_boundary_edge = (cell_edges['opposite'] == -1).any()
             cell_fate_roulette = rng.random()
-            if stb_count == 2 and not has_boundary_edge and cell_fate_roulette < 0:
+            if stb_count == 2 and not has_boundary_edge and cell_fate_roulette > 0:
                 sheet.face_df.loc[cell, 'cell_class'] = 'F'
                 sheet.face_df.loc[cell, 'timer'] = tau_F
             else:
