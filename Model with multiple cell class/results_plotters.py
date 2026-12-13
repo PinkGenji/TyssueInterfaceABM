@@ -10,9 +10,9 @@ from tyssue.draw import sheet_view
 from tyssue.io import hdf5
 from matplotlib.collections import LineCollection
 
-uniform_alpha_csv = pd.read_csv("uniform_alpha_result_plots/uniform_alpha.csv")
-half_alpha_csv = pd.read_csv("50percent_alpha_result_plots/50percent_alpha.csv")
-reduced_alpha_csv = pd.read_csv("80percent_alpha_result_plots/80percent_alpha.csv")
+uniform_alpha_csv = pd.read_csv("fusion_disabled_csv/uniform_population_record.csv")
+half_alpha_csv = pd.read_csv("fusion_disabled_csv/50p_population_record.csv")
+reduced_alpha_csv = pd.read_csv("fusion_disabled_csv/80p_population_record.csv")
 
 
 # Store datasets for comparison
