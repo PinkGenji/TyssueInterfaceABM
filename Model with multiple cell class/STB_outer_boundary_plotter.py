@@ -7,15 +7,12 @@ from matplotlib.collections import LineCollection
 
 # ---- HDF5 filenames ----
 timepoints = {
-    0: ['simulation_0.hdf5', 'simulation_0.hdf5', 'simulation_0.hdf5'],
-    6: ['simulation_6.hdf5', 'simulation_6.hdf5', 'simulation_6.hdf5'],
-    12: ['simulation_12.hdf5', 'simulation_12.hdf5', 'simulation_12.hdf5'],
-    18: ['simulation_18.hdf5', 'simulation_18.hdf5', 'simulation_18.hdf5'],
-    'Final': [
-        'uniform_alpha_final.hdf5',
-        '80percent_alpha_final.hdf5',
-        '50percent_alpha_final.hdf5'
-    ]
+    0: ['simulation_0.000.hdf5', 'simulation_0.000.hdf5', 'simulation_0.000.hdf5'],
+    9.6: ['simulation_9.600.hdf5', 'simulation_9.600.hdf5', 'simulation_9.600.hdf5'],
+    19.2: ['simulation_19.200.hdf5', 'simulation_19.210.hdf5', 'simulation_19.210.hdf5'],
+    28.8: ['simulation_28.800.hdf5', 'simulation_28.810.hdf5', 'simulation_28.810.hdf5'],
+    38.4: ['simulation_38.400.hdf5', 'simulation_38.410.hdf5', 'simulation_38.410.hdf5'],
+    48: ['simulation_47.990.hdf5', 'simulation_47.910.hdf5', 'simulation_47.910.hdf5']
 }
 
 # ---- Generate one plot for each timepoint ----
@@ -23,7 +20,7 @@ for timepoint, filenames in timepoints.items():
 
     # ---- Uniform alpha ----
     dsets = hdf5.load_datasets(
-        'uniform_alpha_result_plots/' + filenames[0]
+        'uniform_hdf5/' + filenames[0]
     )
     uniform_sheet = Sheet('reloaded', dsets)
     fig, ax = plt.subplots(figsize=(10, 6))
@@ -49,7 +46,7 @@ for timepoint, filenames in timepoints.items():
 
     # ---- 80% alpha ----
     dsets2 = hdf5.load_datasets(
-        '80percent_alpha_result_plots/' + filenames[1]
+        '80p_hdf5/' + filenames[1]
     )
     reduced_sheet = Sheet('reloaded', dsets2)
 
@@ -74,7 +71,7 @@ for timepoint, filenames in timepoints.items():
 
     # ---- 50% alpha ----
     dsets3 = hdf5.load_datasets(
-        '50percent_alpha_result_plots/' + filenames[2]
+        '50p_hdf5/' + filenames[2]
     )
     half_sheet = Sheet('reloaded', dsets3)
 
@@ -96,10 +93,44 @@ for timepoint, filenames in timepoints.items():
         label='50% area elasticity'
     )
     ax.add_collection(lc)
-
     # ---- Generate the plot ----
     ax.set_xlabel('x')
     ax.set_ylabel('y')
+
+    # ---- Calculate global axis limits across all timepoints ----
+    all_x = []
+    all_y = []
+
+    for filenames in timepoints.values():
+        for folder, filename in zip(
+                ['uniform_hdf5/', '80p_hdf5/', '50p_hdf5/'],
+                filenames
+        ):
+            dsets = hdf5.load_datasets(folder + filename)
+            sheet = Sheet('reloaded', dsets)
+
+            all_x.extend(sheet.vert_df['x'].to_numpy())
+            all_y.extend(sheet.vert_df['y'].to_numpy())
+
+    x_min = min(all_x)
+    x_max = max(all_x)
+    y_max = max(all_y)
+    y_min = min(all_y)
+
+    # Add 1% padding
+    x_pad = (x_max - x_min) * 0.01
+    y_pad = y_max * 0.01
+
+    global_xlim = (x_min - x_pad, x_max + x_pad)
+    global_ylim = (0, y_max + y_pad)
+
+    # Add 1% padding
+    x_pad = (x_max - x_min) * 0.01
+    y_pad = (y_max - y_min) * 0.01
+    # ---- Apply identical axis limits to every plot ----
+    ax.set_xlim(global_xlim)
+    ax.set_ylim(global_ylim)
+    ax.set_aspect('equal', adjustable='box')
 
     if timepoint == 'Final':
         ax.set_title('STB outer surface comparison - Final')
@@ -108,9 +139,6 @@ for timepoint, filenames in timepoints.items():
         ax.set_title(f'STB outer surface comparison - {timepoint} hours')
         filename = f'STB_boundary_{timepoint}h.png'
 
-    ax.set_aspect('equal', adjustable='box')
-    ax.margins(0.05)
-    ax.autoscale_view()
     # ---- Generate legend relative to the figure ----
     handles, labels = ax.get_legend_handles_labels()
 
@@ -123,7 +151,7 @@ for timepoint, filenames in timepoints.items():
         frameon=False
     )
 
-    plt.tight_layout(rect=[0, 0.10, 1, 1])
+    plt.tight_layout(rect=[0, 0.04, 1, 1])
 
     plt.show()
 
