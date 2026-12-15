@@ -1,9 +1,36 @@
 
 import matplotlib.pyplot as plt
-from tyssue import Sheet
+from tyssue import Sheet, config
 from tyssue.draw import sheet_view
 from tyssue.io import hdf5
 from matplotlib.collections import LineCollection
+
+def update_draw_specs(sheet, draw_specs):
+
+    face_color_map = {
+        "boundary_fixed": 0.1,
+        "STB": 0.5,
+    }
+    sheet.face_df["color"] = (
+        sheet.face_df["cell_class"]
+        .map(face_color_map)
+        .fillna(0.9)
+    )
+    draw_specs["face"]["visible"] = True
+    draw_specs["face"]["color"] = sheet.face_df["color"]
+    draw_specs["face"]["alpha"] = 0.2
+    edge_width_map = {
+        0: 2,
+        1: 0.5,
+    }
+    sheet.edge_df["width"] = (
+        sheet.edge_df["is_active"]
+        .map(edge_width_map)
+    )
+    draw_specs["edge"]["visible"] = True
+    draw_specs["edge"]["width"] = sheet.edge_df["width"]
+
+    return draw_specs
 
 # ---- HDF5 filenames ----
 timepoints = {
@@ -155,6 +182,45 @@ for timepoint, filenames in timepoints.items():
 
     plt.show()
 
-    print(f'Generated {filename}')
+    print(f'Generated boundary comparison for {timepoint} hours')
+
+    # ---- Generate individual still configuration plots ----
+
+    for sheet, label in [
+        (uniform_sheet, 'Uniform'),
+        (reduced_sheet, '80percent'),
+        (half_sheet, '50percent')
+    ]:
+        # Create fresh drawing specifications for each sheet
+        draw_specs = update_draw_specs(
+            sheet,
+            config.draw.sheet_spec()
+        )
+
+        # Generate still configuration
+        fig, ax = sheet_view(
+            sheet,
+            ["x", "y"],
+            **draw_specs
+        )
+
+        ax.set_aspect('equal', adjustable='box')
+        ax.set_title(f'{label} area elasticity - {timepoint} hours')
+        ax.set_axis_off()
+
+        plt.tight_layout()
+
+        output_name = f'{label}_{timepoint}h.png'
+
+        plt.savefig(
+            output_name,
+            dpi=300,
+            bbox_inches='tight'
+        )
+
+        plt.show()
+        plt.close(fig)
+
+        print(f'Generated still configuration plot {output_name}')
 
 print('This is the end of the script.')
