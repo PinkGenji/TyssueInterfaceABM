@@ -4,6 +4,13 @@ from tyssue import Sheet, config
 from tyssue.draw import sheet_view
 from tyssue.io import hdf5
 from matplotlib.collections import LineCollection
+import re
+
+def extract_time(filename):
+    match = re.search(r'simulation_(\d+\.\d+)\.hdf5', filename)
+    if match:
+        return float(match.group(1))
+    raise ValueError(f"Cannot extract simulation time from {filename}")
 
 def update_draw_specs(sheet, draw_specs):
 
@@ -34,12 +41,42 @@ def update_draw_specs(sheet, draw_specs):
 
 # ---- HDF5 filenames ----
 timepoints = {
-    0: ['simulation_0.000.hdf5', 'simulation_0.000.hdf5', 'simulation_0.000.hdf5'],
-    9.6: ['simulation_9.600.hdf5', 'simulation_9.600.hdf5', 'simulation_9.600.hdf5'],
-    19.2: ['simulation_19.200.hdf5', 'simulation_19.210.hdf5', 'simulation_19.210.hdf5'],
-    28.8: ['simulation_28.800.hdf5', 'simulation_28.810.hdf5', 'simulation_28.810.hdf5'],
-    38.4: ['simulation_38.400.hdf5', 'simulation_38.410.hdf5', 'simulation_38.410.hdf5'],
-    48: ['simulation_47.990.hdf5', 'simulation_47.910.hdf5', 'simulation_47.910.hdf5']
+    'uniform': [
+        'simulation_0.000.hdf5',
+        'simulation_9.600.hdf5',
+        'simulation_19.200.hdf5',
+        'simulation_28.800.hdf5',
+        'simulation_38.400.hdf5',
+        'simulation_47.990.hdf5'
+    ],
+
+    '80percent': [
+        'simulation_0.000.hdf5',
+        'simulation_9.600.hdf5',
+        'simulation_19.210.hdf5',
+        'simulation_28.810.hdf5',
+        'simulation_38.410.hdf5',
+        'simulation_47.910.hdf5'
+    ],
+
+    '50percent': [
+        'simulation_0.000.hdf5',
+        'simulation_9.600.hdf5',
+        'simulation_19.210.hdf5',
+        'simulation_28.810.hdf5',
+        'simulation_38.410.hdf5',
+        'simulation_47.910.hdf5'
+    ]
+}
+
+# Extract time from the uniform filenames
+timepoints = {
+    extract_time(filename): [
+        timepoints['uniform'][i],
+        timepoints['80percent'][i],
+        timepoints['50percent'][i]
+    ]
+    for i, filename in enumerate(timepoints['uniform'])
 }
 
 # ---- Generate one plot for each timepoint ----
@@ -124,6 +161,9 @@ for timepoint, filenames in timepoints.items():
     ax.set_xlabel('x')
     ax.set_ylabel('y')
 
+    ax.set_title(f'STB outer surface comparison - {timepoint:g} hours')
+    filename = f'STB_boundary_{timepoint:g}h.png'
+
     # ---- Calculate global axis limits across all timepoints ----
     all_x = []
     all_y = []
@@ -183,14 +223,16 @@ for timepoint, filenames in timepoints.items():
     plt.show()
 
     print(f'Generated boundary comparison for {timepoint} hours')
-
     # ---- Generate individual still configuration plots ----
 
-    for sheet, label in [
-        (uniform_sheet, 'Uniform'),
-        (reduced_sheet, '80percent'),
-        (half_sheet, '50percent')
+    for sheet, label, file in [
+        (uniform_sheet, 'Uniform', filenames[0]),
+        (reduced_sheet, '80percent', filenames[1]),
+        (half_sheet, '50percent', filenames[2])
     ]:
+        # Extract time from the corresponding filename
+        sheet_time = extract_time(file)
+
         # Create fresh drawing specifications for each sheet
         draw_specs = update_draw_specs(
             sheet,
@@ -205,12 +247,14 @@ for timepoint, filenames in timepoints.items():
         )
 
         ax.set_aspect('equal', adjustable='box')
-        ax.set_title(f'{label} area elasticity - {timepoint} hours')
+        ax.set_title(
+            f'{label} area elasticity - {sheet_time:g} hours'
+        )
         ax.set_axis_off()
 
         plt.tight_layout()
 
-        output_name = f'{label}_{timepoint}h.png'
+        output_name = f'{label}_{sheet_time:g}h.png'
 
         plt.savefig(
             output_name,
@@ -221,6 +265,7 @@ for timepoint, filenames in timepoints.items():
         plt.show()
         plt.close(fig)
 
+        print(f'Generated still configuration plot {output_name}')
         print(f'Generated still configuration plot {output_name}')
 
 print('This is the end of the script.')
