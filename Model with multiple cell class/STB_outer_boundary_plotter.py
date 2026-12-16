@@ -222,26 +222,35 @@ for timepoint, filenames in timepoints.items():
 
     plt.show()
 
-    print(f'Generated boundary comparison for {timepoint} hours')
-    # ---- Generate individual still configuration plots ----
+    print(f'Generated boundary comparison for {timepoint} hours')# ---- Generate individual still configuration plots ----
+# ---- Generate all individual still configuration plots ----
 
-    for sheet, label, file in [
-        (uniform_sheet, 'Uniform', filenames[0]),
-        (reduced_sheet, '80percent', filenames[1]),
-        (half_sheet, '50percent', filenames[2])
-    ]:
-        # Extract time from the corresponding filename
-        sheet_time = extract_time(file)
+for timepoint, filenames in timepoints.items():
 
-        # Create fresh drawing specifications for each sheet
+    sheets_to_plot = [
+        ('uniform_hdf5/', filenames[0], 'Uniform'),
+        ('80p_hdf5/', filenames[1], '80percent'),
+        ('50p_hdf5/', filenames[2], '50percent')
+    ]
+
+    for folder, current_file, label in sheets_to_plot:
+
+        # Load the corresponding HDF5 file
+        dsets = hdf5.load_datasets(folder + current_file)
+        current_sheet = Sheet('reloaded', dsets)
+
+        # Extract actual simulation time from filename
+        sheet_time = extract_time(current_file)
+
+        # Create fresh drawing specifications
         draw_specs = update_draw_specs(
-            sheet,
+            current_sheet,
             config.draw.sheet_spec()
         )
 
         # Generate still configuration
         fig, ax = sheet_view(
-            sheet,
+            current_sheet,
             ["x", "y"],
             **draw_specs
         )
@@ -265,7 +274,6 @@ for timepoint, filenames in timepoints.items():
         plt.show()
         plt.close(fig)
 
-        print(f'Generated still configuration plot {output_name}')
-        print(f'Generated still configuration plot {output_name}')
+        print(f'Generated still configuration: {output_name}')
 
 print('This is the end of the script.')
