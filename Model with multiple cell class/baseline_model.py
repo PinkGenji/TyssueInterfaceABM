@@ -18,51 +18,16 @@ from tyssue.solvers import QSSolver
 # Mute all the version warnings.
 import warnings
 warnings.filterwarnings("ignore", category=FutureWarning)
-
 # 2D plotting
 from tyssue.draw import sheet_view
-from tyssue.draw.plt_draw import plot_forces
 from tyssue.topology.sheet_topology import cell_division, boundary_ids
 from tyssue.topology.sheet_topology import T3_transition as T3
 from tyssue.config.draw import sheet_spec
-
 # import my own functions
 from my_headers import *
 
 import os
 from tyssue.io import hdf5 # For saving the datasets
-import imageio.v2 as imageio
-
-def update_draw_specs(sheet, draw_specs):
-    """
-    Update drawing specifications for faces and edges based on:
-    - cell_class (STB, boundary_fixed, others)
-    - is_active (dummy vs real edges)
-    """
-    # --- FACE COLORS ---
-    # boundary_fixed = 0.1
-    # STB            = 0.5
-    # F              = 0.3
-    # everything else = 0.9 (light background)
-    face_color_map = {
-        'boundary_fixed': 0.1,
-        'F': 0.3,
-        'STB': 0.5,
-    }
-    sheet.face_df['color'] = (
-        sheet.face_df['cell_class']
-        .map(face_color_map)
-        .fillna(0.9)
-    )
-    draw_specs['face']['visible'] = True
-    draw_specs['face']['color'] = sheet.face_df['color']
-    draw_specs['face']['alpha'] = 0.2
-    # Edge width adjustment
-    sheet.edge_df['width'] = sheet.edge_df['is_active'].map({0: 2, 1: 0.5})
-    draw_specs['edge']['visible'] = True
-    draw_specs['edge']['width'] = sheet.edge_df['width']
-    return draw_specs
-
 
 
 def face_boundary_edges(sheet, face_id):
@@ -72,10 +37,8 @@ def face_boundary_edges(sheet, face_id):
         (sheet.edge_df['opposite'] == -1)
     ].index.tolist()
 
-
-
 # Define the directory name
-frames_dir = "save_only_fusion_enabled_uniform_k_alapha"
+frames_dir = "saving_time_tolerance_introduced"
 # Create directory for frames
 if not os.path.exists(frames_dir):
     print(f"Directory '{frames_dir}' does not exist. Creating it.")
@@ -85,7 +48,6 @@ else:
 
 # Seed the random number generator
 rng = np.random.default_rng(70)
-
 
 # Generate the initial cell sheet for bilayer.
 print('\n Now we change the initial geometry to bilayer.')
@@ -192,10 +154,6 @@ for i in sheet.edge_df.index:
         sheet.edge_df.loc[i, 'line_tension'] *= 2
     else:
         continue
-
-# Also update the coefficient value for cell area elasticity
-# update_area_elasticity(sheet = sheet,default_value = 110, multiplier = 0.8)
-
 geom.update_all(sheet)
 
 # Use QS solver to start with the steady state of the system.
@@ -230,21 +188,6 @@ for cell in [1,num_x-4]:
     sheet.face_df.loc[cell,'cell_class'] = 'stay_as_original'
     sheet.face_df.loc[cell,'timer'] = np.nan
 
-draw_specs = sheet_spec()
-# --- Faces ---
-draw_specs['face']['visible'] = True
-sheet.face_df['color'] = (sheet.face_df['cell_class'].map({'boundary_fixed': 0.1, 'STB': 0.5}).fillna(0.9))
-draw_specs['face']['color'] = sheet.face_df['color']
-draw_specs['face']['alpha'] = 0.2
-# --- Edges ---
-draw_specs['edge']['visible'] = True
-sheet.edge_df['width'] = sheet.edge_df['is_active'].eq(0).map({True: 2, False: 0.5})
-draw_specs['edge']['width'] = sheet.edge_df['width']
-
-fig, ax = sheet_view(sheet, ['x', 'y'], **draw_specs)
-ax.set_axis_off()
-plt.show()
-
 # Set the threshold values for mesh restructure.
 t1_threshold = sheet.edge_df['length'].mean()/10
 t2_threshold = sheet.face_df['area'].mean()/10
@@ -254,7 +197,6 @@ max_movement = t1_threshold / 2
 default_tension = sheet.specs.get('edge').get('line_tension')
 next_save_time = 0
 save_interval = 0.1
-
 
 
 # Start simulating.
@@ -439,13 +381,12 @@ while t <= t_end:
     # get the movement of position based on dynamical dt.
     dt, movement = time_step_bot(sheet, dt, max_dist_allowed=max_movement)
     new_pos = pos + movement
-    dt = Decimal(dt)
     # Save the new positions back to `vert_df`
     sheet.vert_df.loc[valid_active_verts, sheet.coords] = new_pos
     geom.update_all(sheet)
 
     # Save the current HDF5
-    if t >= next_save_time:
+    if t >= next_save_time - 1e-9:
         filename = f"simulation_{t:.3f}.hdf5"
         filepath = os.path.join(frames_dir, filename)
         hdf5.save_datasets(filepath, sheet)
