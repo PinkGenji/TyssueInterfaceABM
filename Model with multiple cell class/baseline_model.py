@@ -38,7 +38,7 @@ def face_boundary_edges(sheet, face_id):
     ].index.tolist()
 
 # Define the directory name
-frames_dir = "saving_time_tolerance_introduced"
+frames_dir = "saving_per_step"
 # Create directory for frames
 if not os.path.exists(frames_dir):
     print(f"Directory '{frames_dir}' does not exist. Creating it.")
@@ -196,7 +196,7 @@ d_sep = d_min *1.5
 max_movement = t1_threshold / 2
 default_tension = sheet.specs.get('edge').get('line_tension')
 next_save_time = 0
-save_interval = 0.1
+save_interval = 0.01
 
 
 # Start simulating.
