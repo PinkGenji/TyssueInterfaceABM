@@ -38,7 +38,7 @@ def face_boundary_edges(sheet, face_id):
     ].index.tolist()
 
 # Define the directory name
-frames_dir = "saving_per_step"
+frames_dir = "uniform_extrusion"
 # Create directory for frames
 if not os.path.exists(frames_dir):
     print(f"Directory '{frames_dir}' does not exist. Creating it.")
@@ -353,21 +353,21 @@ while t <= t_end:
     sheet.reset_topo()
     geom.update_all(sheet)
 
-    # # Extrude the 'E' units before assigning new 'E' units.
-    # E_units = sheet.face_df.index[sheet.face_df['cell_class'] == 'E'].tolist()
-    # for unit in E_units:
-    #     stb_extrusion(sheet, unit)
-    # geom.update_all(sheet)
-    #
-    # # Work on STB units
-    # STB_units = sheet.face_df.index[sheet.face_df['cell_class'] == 'STB'].tolist()
-    # for unit in STB_units:
-    #     if sheet.face_df.loc[unit, 'timer'] > stb_age:
-    #         sheet.face_df.loc[unit, 'cell_class'] = 'E'  # Mark the cell as extruding.
-    #         stb_detach(sheet, geom, unit)
-    #     else:
-    #         sheet.face_df.loc[unit, 'timer'] += dt
-    # geom.update_all(sheet)
+    # Extrude the 'E' units before assigning new 'E' units.
+    E_units = sheet.face_df.index[sheet.face_df['cell_class'] == 'E'].tolist()
+    for unit in E_units:
+        stb_extrusion(sheet, unit)
+    geom.update_all(sheet)
+
+    # Work on STB units
+    STB_units = sheet.face_df.index[sheet.face_df['cell_class'] == 'STB'].tolist()
+    for unit in STB_units:
+        if sheet.face_df.loc[unit, 'timer'] > stb_age: # No probability assigned, it is only time-dependent.
+            sheet.face_df.loc[unit, 'cell_class'] = 'E'  # Mark the cell as extruding.
+            stb_detach(sheet, geom, unit)
+        else:
+            sheet.face_df.loc[unit, 'timer'] += dt
+    geom.update_all(sheet)
 
     # Update dummy edges after all cell class changes.
     auto_dummy_edges(sheet, default_tension=default_tension, only_dummy=True)
