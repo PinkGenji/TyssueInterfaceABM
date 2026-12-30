@@ -78,6 +78,8 @@ def update_draw_specs(sheet, draw_specs):
 
 CT_classes = ["G1", "S", "M", "G2"]
 
+STB_Classes = ["STB", "E"]
+
 FPS = 15
 FRAME_DPI = 150
 
@@ -137,14 +139,15 @@ def cell_population_record(sheet):
     ct_mask = np.isin(classes, CT_classes)
     f_mask = classes == "F"
     stb_mask = classes == "STB"
+    E_mask = classes == "E"
 
     CT_count = np.count_nonzero(ct_mask)
     F_count = np.count_nonzero(f_mask)
-
+    E_count = np.count_nonzero(E_mask)
     STB_area = areas[stb_mask].sum()
     CT_area = areas[ct_mask].sum()
 
-    return CT_count, F_count, STB_area, CT_area
+    return CT_count, F_count, E_count, STB_area, CT_area
 
 
 # --------------------------------------------------
@@ -274,6 +277,7 @@ df = pd.DataFrame(
         "CT_number",
         "F_number",
         "STB_area",
+        "E_number",
         "CT_area"
     ]
 )
@@ -293,6 +297,7 @@ variables = {
     "CT_number": "CT Number",
     "F_number": "F Number",
     "STB_area": "Total STB Area",
+    "E_number": "E number",
     "CT_area": "Total CT Area"
 }
 
