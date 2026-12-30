@@ -276,8 +276,8 @@ df = pd.DataFrame(
         "time_hours",
         "CT_number",
         "F_number",
-        "STB_area",
         "E_number",
+        "STB_area",
         "CT_area"
     ]
 )
@@ -296,8 +296,8 @@ print(f"\nCSV saved to: {output_csv}")
 variables = {
     "CT_number": "CT Number",
     "F_number": "F Number",
-    "STB_area": "Total STB Area",
     "E_number": "E number",
+    "STB_area": "Total STB Area",
     "CT_area": "Total CT Area"
 }
 
