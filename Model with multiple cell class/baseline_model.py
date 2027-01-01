@@ -39,7 +39,7 @@ def face_boundary_edges(sheet, face_id):
 
 
 # Define the directory name
-frames_dir = "fusion_enabled_80percent_k_alpha"
+frames_dir = "eighty_extrusion"
 # Create directory for frames
 if not os.path.exists(frames_dir):
     print(f"Directory '{frames_dir}' does not exist. Creating it.")
@@ -115,7 +115,7 @@ for i in range(0,num_x-2):  # These are the indices of the bottom layer.
 
 for i in range(num_x-2,len(sheet.face_df)):     # These are the indices of the top layer.
     sheet.face_df.loc[i,'cell_class'] = 'STB'
-    sheet.face_df.loc[i, 'timer'] = np.nan
+    sheet.face_df.loc[i, 'timer'] = 0
 
 # Add dynamics to the model, start with effectors, then change values.
 model = model_factory([
@@ -198,7 +198,7 @@ max_movement = t1_threshold / 2
 default_tension = sheet.specs.get('edge').get('line_tension')
 # Initialise the tools for tracking the evolution of system:
 next_save_time = 0      # we save the system into hdf5 file at the beginning
-save_interval = 0.1       # we then save it every 10 steps
+save_interval = 0.01       # we then save it every 10 steps
 
 # Start simulating.
 t = 0
@@ -352,21 +352,21 @@ while t <= t_end:
     sheet.reset_topo()
     geom.update_all(sheet)
 
-    # # Extrude the 'E' units before assigning new 'E' units.
-    # E_units = sheet.face_df.index[sheet.face_df['cell_class'] == 'E'].tolist()
-    # for unit in E_units:
-    #     stb_extrusion(sheet, unit)
-    # geom.update_all(sheet)
-    #
-    # # Work on STB units
-    # STB_units = sheet.face_df.index[sheet.face_df['cell_class'] == 'STB'].tolist()
-    # for unit in STB_units:
-    #     if sheet.face_df.loc[unit, 'timer'] > stb_age:
-    #         sheet.face_df.loc[unit, 'cell_class'] = 'E'  # Mark the cell as extruding.
-    #         stb_detach(sheet, geom, unit)
-    #     else:
-    #         sheet.face_df.loc[unit, 'timer'] += dt
-    # geom.update_all(sheet)
+    # Extrude the 'E' units before assigning new 'E' units.
+    E_units = sheet.face_df.index[sheet.face_df['cell_class'] == 'E'].tolist()
+    for unit in E_units:
+        stb_extrusion(sheet, unit)
+    geom.update_all(sheet)
+
+    # Work on STB units
+    STB_units = sheet.face_df.index[sheet.face_df['cell_class'] == 'STB'].tolist()
+    for unit in STB_units:
+        if sheet.face_df.loc[unit, 'timer'] > stb_age:
+            sheet.face_df.loc[unit, 'cell_class'] = 'E'  # Mark the cell as extruding.
+            stb_detach(sheet, geom, unit)
+        else:
+            sheet.face_df.loc[unit, 'timer'] += dt
+    geom.update_all(sheet)
 
     # Update dummy edges after all cell class changes.
     auto_dummy_edges(sheet, default_tension = default_tension, only_dummy = False)
