@@ -11,11 +11,12 @@ import re
 import matplotlib.pyplot as plt
 from tyssue import Sheet
 from tyssue.topology.sheet_topology import remove_face, cell_division, fuse_single_cell, auto_dummy_edges, update_prefered_area, update_area_elasticity
+from tyssue.topology.sheet_topology import stb_detach
 from tyssue.topology.base_topology import close_face, drop_face
 from tyssue import PlanarGeometry as geom #for simple 2d geometry
 from tyssue.dynamics import effectors, model_factory
 from tyssue.solvers import QSSolver
-# Mute all the version warnings.
+# Mute all the version warnings.    
 import warnings
 warnings.filterwarnings("ignore", category=FutureWarning)
 # 2D plotting
