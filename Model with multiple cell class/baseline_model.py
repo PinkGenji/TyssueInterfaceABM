@@ -21,59 +21,14 @@ warnings.filterwarnings("ignore", category=FutureWarning)
 
 # 2D plotting
 from tyssue.draw import sheet_view
-from tyssue.draw.plt_draw import plot_forces
 from tyssue.topology.sheet_topology import cell_division, boundary_ids
 from tyssue.topology.sheet_topology import T3_transition as T3
 from tyssue.config.draw import sheet_spec
-
 # import my own functions
 from my_headers import *
 
 import os
 from tyssue.io import hdf5 # For saving the datasets
-import imageio.v2 as imageio
-def update_draw_specs(sheet, draw_specs):
-    """
-    Update drawing specifications for faces and edges based on:
-    - cell_class (STB, boundary_fixed, others)
-    - is_active (dummy vs real edges)
-    """
-    # --- FACE COLORS ---
-    # boundary_fixed = 0.1 (dark purple)
-    # STB            = 0.5 (mid purple)
-    # everything else = 0.9 (light background)
-    face_color_map = {
-        'boundary_fixed': 0.1,
-        'STB': 0.5,
-    }
-    sheet.face_df['color'] = (
-        sheet.face_df['cell_class']
-        .map(face_color_map)
-        .fillna(0.9)
-    )
-    draw_specs['face']['visible'] = True
-    draw_specs['face']['color'] = sheet.face_df['color']
-    draw_specs['face']['alpha'] = 0.2
-    # --- EDGE WIDTHS ---
-    # inactive (0) → thick (2)
-    # active   (1) → thin (0.5)
-    sheet.edge_df['width'] = sheet.edge_df['is_active'].map({0: 2, 1: 0.5})
-    draw_specs['edge']['visible'] = True
-    draw_specs['edge']['width'] = sheet.edge_df['width']
-    return draw_specs
-
-
-def stb_ct_interface_length(sheet):
-    e = sheet.edge_df
-    cls = sheet.face_df['cell_class']
-
-    paired = e[e['opposite'] != -1]
-    class_this = paired['face'].map(cls).to_numpy()
-    class_opp = e.loc[paired['opposite'].to_numpy(), 'face'].map(cls).to_numpy()
-
-    differs = class_this != class_opp
-    return paired['length'].to_numpy()[differs].sum()
-
 
 def face_boundary_edges(sheet, face_id):
     """Return all boundary edges belonging to a given face."""
@@ -82,17 +37,6 @@ def face_boundary_edges(sheet, face_id):
         (sheet.edge_df['opposite'] == -1)
     ].index.tolist()
 
-def cell_population_record(sheet):
-    faces = sheet.face_df
-    classes = faces["cell_class"].to_numpy()
-    areas = faces["area"].to_numpy()
-    ct_mask = np.isin(classes, CT_classes)
-    f_mask = classes == "F"
-    CT_count = np.count_nonzero(ct_mask)
-    F_count = np.count_nonzero(f_mask)
-    CT_area = areas[ct_mask].sum()
-
-    return CT_count, F_count, CT_area
 
 # Define the directory name
 frames_dir = "fusion_enabled_80percent_k_alpha"
@@ -105,7 +49,6 @@ else:
 
 # Seed the random number generator
 rng = np.random.default_rng(70)
-
 
 # Generate the initial cell sheet for bilayer.
 print('\n Now we change the initial geometry to bilayer.')
@@ -242,26 +185,9 @@ for cell in corner_cells:
 for vert in fix_vert_set:
     sheet.vert_df.loc[vert,'is_active'] = 0
 
+# Don't let the CTs that touches the fixed end to divide.
 for cell in [1,num_x-4]:
     sheet.face_df.loc[cell,'cell_class'] = 'stay_as_original'
-
-draw_specs = sheet_spec()
-# --- Faces ---
-draw_specs['face']['visible'] = True
-sheet.face_df['color'] = (sheet.face_df['cell_class'].map({'boundary_fixed': 0.1, 'STB': 0.5}).fillna(0.9))
-draw_specs['face']['color'] = sheet.face_df['color']
-draw_specs['face']['alpha'] = 0.2
-# --- Edges ---
-draw_specs['edge']['visible'] = True
-sheet.edge_df['width'] = sheet.edge_df['is_active'].eq(0).map({True: 2, False: 0.5})
-draw_specs['edge']['width'] = sheet.edge_df['width']
-
-fig, ax = sheet_view(sheet, ['x', 'y'], **draw_specs)
-ax.set_axis_off()
-plt.show()
-
-CT_count, F_count, CT_area = cell_population_record(sheet)
-print(f'\n There are {CT_count} CTs and {F_count} F cells.')
 
 # Set the threshold values for mesh restructure.
 t1_threshold = sheet.edge_df['length'].mean()/10
@@ -452,13 +378,12 @@ while t <= t_end:
     # get the movement of position based on dynamical dt.
     dt, movement = time_step_bot(sheet, dt, max_dist_allowed=max_movement)
     new_pos = pos + movement
-    dt = Decimal(dt)
     # Save the new positions back to `vert_df`
     sheet.vert_df.loc[valid_active_verts, sheet.coords] = new_pos
     geom.update_all(sheet)
 
     # Save the current HDF5
-    if t >= next_save_time:
+    if t >= next_save_time - 1e-9:
         filename = f"simulation_{t:.3f}.hdf5"
         filepath = os.path.join(frames_dir, filename)
         hdf5.save_datasets(filepath, sheet)
