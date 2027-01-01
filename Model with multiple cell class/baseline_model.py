@@ -113,7 +113,7 @@ for i in range(0,num_x-2):  # These are the indices of the bottom layer.
 
 for i in range(num_x-2,len(sheet.face_df)):     # These are the indices of the top layer.
     sheet.face_df.loc[i,'cell_class'] = 'STB'
-    sheet.face_df.loc[i, 'timer'] = np.nan
+    sheet.face_df.loc[i, 'timer'] = 0
 
 # Add dynamics to the model, start with effectors, then change values.
 model = model_factory([
